@@ -119,7 +119,7 @@
       </div>
     </div>
 
-    <!-- 批次大卡片容器（依手繪線框圖：左資訊、右上下兩按鈕） -->
+    <!-- 批次大卡片容器 -->
     <div id="batchList" class="space-y-4"></div>
 
   </main>
@@ -170,7 +170,7 @@
     </div>
   </div>
 
-  <!-- 2. 現場餵食與測量紀錄彈窗 -->
+  <!-- 2. 現場餵食與測量紀錄彈窗（含可修改日期） -->
   <div id="recordModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-3 sm:p-4 z-50 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-2xl w-full p-4 sm:p-6 shadow-xl my-auto max-h-[92vh] overflow-y-auto space-y-4">
       <div class="flex justify-between items-center border-b pb-3 sticky top-0 bg-white z-10">
@@ -181,11 +181,24 @@
         <button onclick="closeModal('recordModal')" class="text-gray-400 hover:text-gray-600 font-bold text-xl cursor-pointer">✕</button>
       </div>
 
-      <!-- 全批次同步投料區 -->
+      <!-- 全批次同步投料區（新增可修改日期） -->
       <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="font-black text-emerald-900 text-sm">🍽️ 投料紀錄（約 3~4 天投料一次）</span>
           <span id="lastFeedHint" class="text-xs font-bold bg-white text-emerald-800 px-2.5 py-1 rounded-lg border border-emerald-200"></span>
+        </div>
+
+        <!-- 日期修改欄位 -->
+        <div class="bg-white/90 border border-emerald-200 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <label for="recDateInput" class="text-xs font-black text-emerald-900 flex items-center gap-1">
+            📅 餵食 / 紀錄日期（可選先前日期補登）：
+          </label>
+          <div class="flex items-center gap-2">
+            <input type="date" id="recDateInput" onchange="onRecordDateChange()" class="px-2.5 py-1.5 bg-white border border-emerald-300 rounded-lg text-xs font-black text-gray-800 focus:outline-none focus:border-emerald-600">
+            <button type="button" onclick="resetRecordDateToToday()" class="px-2 py-1.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-xs rounded-lg cursor-pointer">
+              回到今天
+            </button>
+          </div>
         </div>
 
         <div class="flex items-center gap-2">
@@ -202,7 +215,7 @@
           </div>
           <div class="flex gap-2">
             <button type="button" onclick="setNoFeed()" class="flex-1 py-2 px-3 bg-white hover:bg-gray-100 border border-gray-300 text-gray-700 font-bold text-xs rounded-xl cursor-pointer">
-              今日不投料 (0 kg)
+              當日不投料 (0 kg)
             </button>
             <button type="button" onclick="useLastFeed()" class="flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl cursor-pointer">
               沿用上次量
@@ -236,10 +249,8 @@
         <button onclick="closeModal('detailModal')" class="text-gray-400 hover:text-gray-600 font-bold text-xl cursor-pointer">✕</button>
       </div>
 
-      <!-- 批次進度里程碑 -->
       <div id="detOverview" class="bg-gray-50 rounded-xl p-3.5 text-sm space-y-2 border border-gray-200"></div>
 
-      <!-- 生物轉化率結算區塊（附角落 ? 說明按鈕） -->
       <div class="relative bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
         <button onclick="toggleBcrHelp()" title="什麼是生物轉化率？" class="absolute top-3.5 right-3.5 w-7 h-7 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-black text-sm flex items-center justify-center shadow-xs cursor-pointer">
           ?
@@ -247,7 +258,6 @@
 
         <h4 class="font-black text-amber-900 text-base">📊 生物轉化率 (BCR) 結算試算</h4>
 
-        <!-- ? 說明展開框 -->
         <div id="bcrHelpBox" class="hidden bg-white border border-amber-300 rounded-xl p-3 text-xs text-gray-700 space-y-1.5 leading-relaxed">
           <p class="font-black text-amber-800">💡 什麼是生物轉化率（Bioconversion Rate, BCR）？</p>
           <p>生物轉化率用來評估黑水虻將農業廢棄物（飼料）轉化為自身蟲體生物量的效率。數值越高，代表這組餌料配方越營養、黑水虻吸收轉化得越好。</p>
@@ -278,7 +288,6 @@
         </div>
       </div>
 
-      <!-- 近期紀錄歷史列表 -->
       <div>
         <h4 class="font-black text-gray-700 text-sm mb-2">🕒 本機近期紀錄明細</h4>
         <div id="detHistoryList" class="space-y-2 max-h-48 overflow-y-auto text-xs"></div>
@@ -305,7 +314,6 @@
       <div class="space-y-2 text-xs text-gray-600">
         <p>請貼上你部署完成的 <b>Google Apps Script 網頁應用程式網址</b>（結尾為 <code>/exec</code>）：</p>
         <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs font-mono">
-        <p class="text-gray-400">設定完成後，所有組員只要在各自手機貼上同一串網址（或直接把網址寫死在 HTML 程式碼裡），就能即時同步批次進度、儲存紀錄與上傳照片。</p>
       </div>
       <div class="flex gap-2">
         <button onclick="saveGasUrl()" class="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-black rounded-xl text-sm cursor-pointer">
@@ -316,8 +324,8 @@
   </div>
 
   <script>
-    // 若想讓組員打開網頁免貼網址，可直接把你的 Apps Script 網址貼在下方引號內：
-    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyKfWZgiDWLi1pQ5cKZn6hF74COs-0QKW_gHEwBzoVls_dwvPHQlrD6WOjuLMtgOE8B1g/exec";
+    // 請把你的 Google Apps Script 網址貼在下方引號內：
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyKfWZgiDWLi1pQ5cKZn6hF74COs-0QKW_gHEwBzoVIs_dwvPHQIrD6WOjuL ...";
 
     let state = {
       gasUrl: localStorage.getItem('bsf_gas_url') || DEFAULT_GAS_URL,
@@ -358,7 +366,6 @@
       return `${ap} ${String(h).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     }
 
-    // 2. 初始化畫面與天氣膠囊按鈕
     document.querySelectorAll('.weather-btn').forEach(btn => {
       btn.addEventListener('click', () => btn.classList.toggle('pill-active'));
     });
@@ -403,7 +410,6 @@
       }
     }
 
-    // 3. 儲存今日全室環境
     async function saveDailyEnv() {
       const temp = document.getElementById('envTemp').value;
       const humidity = document.getElementById('envHumidity').value;
@@ -449,11 +455,12 @@
       }
     }
 
-    // 4. 齡期與化蛹/破蛹天數推算邏輯
-    function calculateStageInfo(batch) {
+    // 4. 齡期與化蛹/破蛹天數推算（支援指定任意基準日 targetDateStr）
+    function calculateStageInfo(batch, targetDateStr = null) {
+      const refStr = targetDateStr || getTodayStr();
       const start = new Date(batch.startDate + 'T00:00:00');
-      const now = new Date(getTodayStr() + 'T00:00:00');
-      const diffDays = Math.max(0, Math.floor((now - start) / (1000 * 60 * 60 * 24)));
+      const ref = new Date(refStr + 'T00:00:00');
+      const diffDays = Math.max(0, Math.floor((ref - start) / (1000 * 60 * 60 * 24)));
 
       const eggDays = Number(batch.eggDays) || 3;
       const pupaDays = Number(batch.pupaDays) || 30;
@@ -475,7 +482,6 @@
         stageLabel = `🪰 成蟲羽化期`;
       }
 
-      // 化蛹與破蛹提醒
       const daysToPupa = pupaDays - diffDays;
       const daysToEmerge = emergeDays - diffDays;
 
@@ -491,11 +497,10 @@
         reminders.push(`🚨 今日預計破蛹羽化 (第${emergeDays}天)`);
       }
 
-      // 投料間隔提醒（預設超過3天提醒）
       let daysSinceFeed = null;
       if (batch.lastFeedDate) {
         const lastF = new Date(batch.lastFeedDate + 'T00:00:00');
-        daysSinceFeed = Math.floor((now - lastF) / (1000 * 60 * 60 * 24));
+        daysSinceFeed = Math.floor((ref - lastF) / (1000 * 60 * 60 * 24));
         if (daysSinceFeed >= 3) {
           reminders.push(`🍽️ 距上次投料已過 ${daysSinceFeed} 天，請確認料量`);
         }
@@ -504,7 +509,6 @@
       return { diffDays, stageLabel, reminders, pupaDays, emergeDays, daysSinceFeed };
     }
 
-    // 5. 渲染首頁批次大卡片（完全對應手繪線框圖）
     function renderBatches() {
       const container = document.getElementById('batchList');
       if (state.batches.length === 0) {
@@ -518,7 +522,6 @@
 
       container.innerHTML = state.batches.map(batch => {
         const info = calculateStageInfo(batch);
-        // 計算全批次或代表組累計餵食量
         const sampleGroup = batch.groups[0];
         const cumFeed = batch.groupFeeds ? (batch.groupFeeds[sampleGroup] || 0) : 0;
 
@@ -528,7 +531,6 @@
 
         return `
           <div class="bg-white rounded-2xl shadow-sm border-2 border-gray-800 overflow-hidden flex items-stretch">
-            <!-- 左半部：批次資訊（天數、齡期、累計餵食、提醒） -->
             <div class="w-2/3 p-4 flex flex-col justify-between border-r-2 border-gray-800">
               <div>
                 <div class="flex items-center gap-2 flex-wrap">
@@ -553,7 +555,6 @@
               <div>${reminderHtml}</div>
             </div>
 
-            <!-- 右半部：上下兩顆大按鈕（紀錄 / 詳細資訊） -->
             <div class="w-1/3 flex flex-col">
               <button onclick="openRecordModal('${batch.id}')" class="flex-1 bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 text-emerald-900 font-black text-base sm:text-lg border-b-2 border-gray-800 flex items-center justify-center transition cursor-pointer">
                 紀錄
@@ -567,7 +568,6 @@
       }).join('');
     }
 
-    // 6. 建立新批次
     async function createBatch() {
       const name = document.getElementById('nbName').value.trim();
       const startDate = document.getElementById('nbStartDate').value;
@@ -611,33 +611,35 @@
       }
     }
 
-    // 7. 開啟「紀錄」彈窗
+    // 7. 開啟「紀錄」彈窗與日期切換連動
     function openRecordModal(batchId) {
       activeBatchId = batchId;
       const batch = state.batches.find(b => b.id === batchId);
       if (!batch) return;
 
-      const info = calculateStageInfo(batch);
+      const today = getTodayStr();
+      const dateInput = document.getElementById('recDateInput');
+      dateInput.value = today;
+      dateInput.min = batch.startDate;
+      dateInput.max = today;
+
       document.getElementById('recBatchTitle').textContent = batch.name;
-      document.getElementById('recBatchSub').textContent = `採卵第 ${info.diffDays} 天 ｜ ${info.stageLabel}`;
+      onRecordDateChange();
 
       const lastAmt = batch.lastFeedAmount ?? batch.defaultFeed;
-      const daysText = info.daysSinceFeed !== null ? `距上次投料已過 ${info.daysSinceFeed} 天` : '尚未有投料紀錄';
-      document.getElementById('lastFeedHint').textContent = `${daysText}（上次 ${lastAmt} kg）`;
       document.getElementById('unifiedFeedInput').value = lastAmt;
       document.getElementById('syncFeedToggle').checked = true;
 
       const container = document.getElementById('groupFormsContainer');
-      container.innerHTML = batch.groups.map((gName, idx) => `
+      container.innerHTML = batch.groups.map((gName) => `
         <div class="border border-gray-200 rounded-2xl p-3.5 bg-gray-50/70 space-y-2.5 group-card" data-group="${gName}">
           <div class="flex items-center justify-between">
             <span class="font-black text-gray-800 text-sm bg-white px-2.5 py-1 rounded-lg border border-gray-200">🧪 ${gName}</span>
             <span class="text-xs text-gray-400 font-bold">累計餵食：${(batch.groupFeeds[gName] || 0).toFixed(2)} kg</span>
           </div>
 
-          <!-- 個別餵食量（僅在取消全批次同步時顯示） -->
           <div class="indiv-feed-box hidden">
-            <label class="block text-xs font-bold text-emerald-800 mb-1">此組今日投料量 (kg)</label>
+            <label class="block text-xs font-bold text-emerald-800 mb-1">此組投料量 (kg)</label>
             <input type="number" step="0.01" value="${lastAmt}" class="indiv-feed-input w-full px-3 py-1.5 bg-white border border-emerald-300 rounded-xl text-sm font-bold">
           </div>
 
@@ -691,6 +693,29 @@
       openModal('recordModal');
     }
 
+    function onRecordDateChange() {
+      const batch = state.batches.find(b => b.id === activeBatchId);
+      if (!batch) return;
+      const selectedDate = document.getElementById('recDateInput').value || getTodayStr();
+      const info = calculateStageInfo(batch, selectedDate);
+      const isBackfill = selectedDate !== getTodayStr();
+
+      document.getElementById('recBatchSub').innerHTML =
+        `採卵第 ${info.diffDays} 天 ｜ ${info.stageLabel}` +
+        (isBackfill ? ` <span class="ml-1 px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded">補登 ${selectedDate}</span>` : '');
+
+      const lastAmt = batch.lastFeedAmount ?? batch.defaultFeed;
+      const daysText = info.daysSinceFeed !== null
+        ? (info.daysSinceFeed >= 0 ? `距上次投料已過 ${info.daysSinceFeed} 天` : `早於目前最新投料日`)
+        : '尚未有投料紀錄';
+      document.getElementById('lastFeedHint').textContent = `${daysText}（上次 ${lastAmt} kg）`;
+    }
+
+    function resetRecordDateToToday() {
+      document.getElementById('recDateInput').value = getTodayStr();
+      onRecordDateChange();
+    }
+
     function toggleFeedMode() {
       const isUnified = document.getElementById('syncFeedToggle').checked;
       document.getElementById('unifiedFeedBox').classList.toggle('hidden', !isUnified);
@@ -708,7 +733,6 @@
       }
     }
 
-    // 自動換算平均單隻蟲重
     function calcAvgWeight(el) {
       const card = el.closest('.group-card');
       const cnt = parseFloat(card.querySelector('.sample-cnt-input').value);
@@ -721,7 +745,6 @@
       }
     }
 
-    // 瀏覽器端自動壓縮照片（避免養殖室網路慢傳失敗）
     function handlePhotoSelect(input) {
       const file = input.files[0];
       const statusEl = input.parentElement.querySelector('.photo-status');
@@ -755,15 +778,15 @@
       reader.readAsDataURL(file);
     }
 
-    // 8. 送出紀錄並同步至 Google 試算表
+    // 8. 送出紀錄並同步至 Google 試算表（使用所選日期）
     async function submitBatchRecord() {
       const batch = state.batches.find(b => b.id === activeBatchId);
       if (!batch) return;
 
-      const info = calculateStageInfo(batch);
+      const recordDate = document.getElementById('recDateInput').value || getTodayStr();
+      const info = calculateStageInfo(batch, recordDate);
       const isUnified = document.getElementById('syncFeedToggle').checked;
       const unifiedFeedVal = parseFloat(document.getElementById('unifiedFeedInput').value) || 0;
-      const today = getTodayStr();
       const timeStr = getTime12Str();
 
       const records = [];
@@ -801,17 +824,17 @@
         });
       });
 
-      if (anyFed) {
+      // 只有當這次投料日期「晚於或等於」原本最後投料日時，才更新最後投料日
+      if (anyFed && (!batch.lastFeedDate || recordDate >= batch.lastFeedDate)) {
         batch.lastFeedAmount = latestFeedAmt;
-        batch.lastFeedDate = today;
+        batch.lastFeedDate = recordDate;
       }
 
-      // 儲存本機備份明細（不含巨大圖片字串以免爆容量）
       const lightRecords = records.map(r => ({
         ...r,
         batchId: batch.id,
         batchName: batch.name,
-        date: today,
+        date: recordDate,
         time: timeStr,
         daysElapsed: info.diffDays,
         instarLabel: info.stageLabel,
@@ -827,24 +850,24 @@
         btn.textContent = '⏳ 正在寫入試算表與上傳照片...';
         btn.disabled = true;
         try {
-          const envToday = (state.dailyEnv && state.dailyEnv.date === today) ? state.dailyEnv : {};
+          const envMatch = (state.dailyEnv && state.dailyEnv.date === recordDate) ? state.dailyEnv : {};
           const res = await fetch(state.gasUrl, {
             method: 'POST',
             body: JSON.stringify({
               action: 'add_record',
               batchName: batch.name,
-              date: today,
+              date: recordDate,
               time: timeStr,
               daysElapsed: info.diffDays,
               instarLabel: info.stageLabel,
-              env: envToday,
+              env: envMatch,
               records,
               updatedBatches: state.batches
             })
           });
           const data = await res.json();
           if (data.status === 'ok') {
-            alert('✅ 紀錄已成功寫入 Google 試算表（照片已存至雲端硬碟）！');
+            alert(`✅ ${recordDate} 的紀錄已成功寫入 Google 試算表！`);
           } else {
             alert('⚠️ 試算表回傳異常：' + data.message);
           }
@@ -855,14 +878,13 @@
           btn.disabled = false;
         }
       } else {
-        alert('✅ 紀錄已儲存於本機！（設定 Google 試算表網址後可自動同步雲端與照片）');
+        alert(`✅ ${recordDate} 的紀錄已儲存於本機！`);
       }
 
       renderBatches();
       closeModal('recordModal');
     }
 
-    // 9. 詳細資訊與生物轉化率 (BCR) 計算
     function openDetailModal(batchId) {
       activeBatchId = batchId;
       const batch = state.batches.find(b => b.id === batchId);
@@ -879,12 +901,10 @@
         </div>
       `;
 
-      // 初始化 BCR 選單
       const sel = document.getElementById('bcrGroupSelect');
       sel.innerHTML = batch.groups.map(g => `<option value="${g}">${g}</option>`).join('');
       updateBcrFeedFromGroup();
 
-      // 渲染本機近期紀錄
       const hist = state.localRecords.filter(r => r.batchId === batch.id);
       const histEl = document.getElementById('detHistoryList');
       if (hist.length === 0) {
@@ -950,7 +970,6 @@
       }
     }
 
-    // 10. 雲端同步與本機多工作表 Excel 匯出
     async function saveGasUrl() {
       const url = document.getElementById('gasUrlInput').value.trim();
       state.gasUrl = url;
