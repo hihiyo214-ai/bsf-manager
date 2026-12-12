@@ -2,8 +2,18 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>黑水虻飼養管理系統</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>黑水虻飼養管理</title>
+
+  <!-- PWA 全螢幕 APP 設定 (支援 iOS 與 Android) -->
+  <meta name="theme-color" content="#065f46" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="黑水虻管理" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" />
+  <link id="pwaManifest" rel="manifest" />
+
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
   <style>
@@ -12,6 +22,7 @@
       font-family: 'Noto Sans TC', sans-serif;
       background-color: #f4f6f3;
       color: #1f2937;
+      -webkit-tap-highlight-color: transparent;
     }
     .pill-active {
       background-color: #15803d !important;
@@ -25,10 +36,10 @@
     }
   </style>
 </head>
-<body class="pb-16">
+<body class="pb-16 select-none">
 
   <!-- 頂部導覽列：即時時間（12小時制）與連線設定 -->
-  <header class="bg-emerald-800 text-white shadow-md sticky top-0 z-30">
+  <header class="bg-emerald-800 text-white shadow-md sticky top-0 z-30 pt-safe">
     <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
       <div>
         <h1 class="text-lg sm:text-xl font-black tracking-wide flex items-center gap-2">
@@ -62,7 +73,7 @@
     </div>
 
     <!-- 全室共用環境紀錄卡片 -->
-    <section class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4">
+    <section class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 select-text">
       <div class="flex items-center justify-between mb-3">
         <h2 class="font-black text-gray-800 text-base flex items-center gap-1.5">
           🌡️ 今日全室環境與天氣
@@ -126,7 +137,7 @@
 
   <!-- 1. 新增實驗批次彈窗 -->
   <div id="newBatchModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4 select-text">
       <div class="flex justify-between items-center border-b pb-2.5">
         <h3 class="font-black text-lg text-gray-800">➕ 建立新實驗批次</h3>
         <button onclick="closeModal('newBatchModal')" class="text-gray-400 hover:text-gray-600 font-bold text-xl cursor-pointer">✕</button>
@@ -172,7 +183,7 @@
 
   <!-- 2. 現場餵食與測量紀錄彈窗（含可修改日期） -->
   <div id="recordModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-3 sm:p-4 z-50 overflow-y-auto">
-    <div class="bg-white rounded-2xl max-w-2xl w-full p-4 sm:p-6 shadow-xl my-auto max-h-[92vh] overflow-y-auto space-y-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-4 sm:p-6 shadow-xl my-auto max-h-[92vh] overflow-y-auto space-y-4 select-text">
       <div class="flex justify-between items-center border-b pb-3 sticky top-0 bg-white z-10">
         <div>
           <h3 id="recBatchTitle" class="font-black text-lg text-gray-800">批次紀錄</h3>
@@ -181,7 +192,7 @@
         <button onclick="closeModal('recordModal')" class="text-gray-400 hover:text-gray-600 font-bold text-xl cursor-pointer">✕</button>
       </div>
 
-      <!-- 全批次同步投料區（新增可修改日期） -->
+      <!-- 全批次同步投料區（含可修改日期） -->
       <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="font-black text-emerald-900 text-sm">🍽️ 投料紀錄（約 3~4 天投料一次）</span>
@@ -224,7 +235,7 @@
         </div>
       </div>
 
-      <!-- 各實驗組獨立欄位（基質溫度、平均蟲重計算、蟲長、異常、照片） -->
+      <!-- 各實驗組獨立欄位 -->
       <div class="space-y-3">
         <h4 class="font-black text-gray-700 text-sm">🧪 各實驗組現場數據（基質溫度與採樣測量）</h4>
         <div id="groupFormsContainer" class="space-y-3"></div>
@@ -243,7 +254,7 @@
 
   <!-- 3. 詳細資訊與生物轉化率計算彈窗 -->
   <div id="detailModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50 overflow-y-auto">
-    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-xl my-auto max-h-[90vh] overflow-y-auto space-y-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-xl my-auto max-h-[90vh] overflow-y-auto space-y-4 select-text">
       <div class="flex justify-between items-center border-b pb-2.5">
         <h3 id="detTitle" class="font-black text-lg text-gray-800">批次詳細資訊</h3>
         <button onclick="closeModal('detailModal')" class="text-gray-400 hover:text-gray-600 font-bold text-xl cursor-pointer">✕</button>
@@ -306,7 +317,7 @@
 
   <!-- 4. Google 試算表雲端設定彈窗 -->
   <div id="settingsModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4 select-text">
       <div class="flex justify-between items-center border-b pb-2.5">
         <h3 class="font-black text-lg text-gray-800">⚙️ 連接 Google 試算表</h3>
         <button onclick="closeModal('settingsModal')" class="text-gray-400 hover:text-gray-600 font-bold text-xl cursor-pointer">✕</button>
@@ -326,6 +337,33 @@
   <script>
     // 請把你的 Google Apps Script 網址貼在下方引號內：
     const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyKfWZgiDWLi1pQ5cKZn6hF74COs-0QKW_gHEwBzoVIs_dwvPHQIrD6WOjuL ...";
+
+    // 0. 動態生成 PWA 桌面圖示與 Manifest（單一檔案即可支援全螢幕加入主畫面）
+    (function setupPWA() {
+      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+        <rect width="512" height="512" rx="112" fill="#065f46"/>
+        <circle cx="256" cy="256" r="180" fill="#047857"/>
+        <text x="256" y="315" font-size="220" text-anchor="middle">🪲</text>
+      </svg>`;
+      const iconDataUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgIcon)));
+      document.getElementById('appleTouchIcon').href = iconDataUrl;
+
+      const manifest = {
+        name: "黑水虻飼養管理系統",
+        short_name: "黑水虻管理",
+        start_url: "./",
+        display: "standalone",
+        background_color: "#f4f6f3",
+        theme_color: "#065f46",
+        orientation: "portrait",
+        icons: [
+          { src: iconDataUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+          { src: iconDataUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+        ]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      document.getElementById('pwaManifest').href = URL.createObjectURL(manifestBlob);
+    })();
 
     let state = {
       gasUrl: localStorage.getItem('bsf_gas_url') || DEFAULT_GAS_URL,
@@ -455,7 +493,7 @@
       }
     }
 
-    // 4. 齡期與化蛹/破蛹天數推算（支援指定任意基準日 targetDateStr）
+    // 4. 齡期與化蛹/破蛹天數推算
     function calculateStageInfo(batch, targetDateStr = null) {
       const refStr = targetDateStr || getTodayStr();
       const start = new Date(batch.startDate + 'T00:00:00');
@@ -611,7 +649,6 @@
       }
     }
 
-    // 7. 開啟「紀錄」彈窗與日期切換連動
     function openRecordModal(batchId) {
       activeBatchId = batchId;
       const batch = state.batches.find(b => b.id === batchId);
@@ -778,7 +815,6 @@
       reader.readAsDataURL(file);
     }
 
-    // 8. 送出紀錄並同步至 Google 試算表（使用所選日期）
     async function submitBatchRecord() {
       const batch = state.batches.find(b => b.id === activeBatchId);
       if (!batch) return;
@@ -824,7 +860,6 @@
         });
       });
 
-      // 只有當這次投料日期「晚於或等於」原本最後投料日時，才更新最後投料日
       if (anyFed && (!batch.lastFeedDate || recordDate >= batch.lastFeedDate)) {
         batch.lastFeedAmount = latestFeedAmt;
         batch.lastFeedDate = recordDate;
