@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>黑水虻飼養管理系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #f4f6f3;
+      color: #1f2937;
+    }
+    .pill-active {
+      background-color: #15803d !important;
+      color: #ffffff !important;
+      border-color: #15803d !important;
+    }
+    .anomaly-active {
+      background-color: #dc2626 !important;
+      color: #ffffff !important;
+      border-color: #dc2626 !important;
+    }
+  </style>
+</head>
+<body class="pb-16">
+
+  <!-- 頂部導覽列：即時時間（12小時制）與連線設定 -->
+  <header class="bg-emerald-800 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div>
+        <h1 class="text-lg sm:text-xl font-black tracking-wide flex items-center gap-2">
+          🪲 黑水虻飼養管理系統
+        </h1>
+        <p id="liveClock" class="text-xs sm:text-sm text-emerald-100 font-medium mt-0.5 tabular-nums">
+          載入時間中...
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="syncFromCloud()" id="syncBtn" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 rounded-xl text-xs font-bold flex items-center gap-1 transition cursor-pointer">
+          🔄 同步
+        </button>
+        <button onclick="openModal('settingsModal')" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-gray-900 rounded-xl text-xs font-black transition cursor-pointer">
+          ⚙️ 雲端設定
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-5">
+
+    <!-- 未設定雲端網址提示橫幅 -->
+    <div id="setupBanner" class="hidden bg-amber-100 border-l-4 border-amber-500 text-amber-900 p-3.5 rounded-xl text-sm flex items-center justify-between gap-3">
+      <div>
+        <span class="font-bold">尚未連接 Google 試算表：</span>目前資料僅暫存於此手機，點擊右側設定貼上 Apps Script 網址即可開啟多人同步與照片上傳。
+      </div>
+      <button onclick="openModal('settingsModal')" class="shrink-0 px-3 py-1.5 bg-amber-500 text-white font-bold rounded-lg text-xs cursor-pointer">
+        立即設定
+      </button>
+    </div>
+
+    <!-- 全室共用環境紀錄卡片 -->
+    <section class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-black text-gray-800 text-base flex items-center gap-1.5">
+          🌡️ 今日全室環境與天氣
+        </h2>
+        <span id="envStatusBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-gray-100 text-gray-600">
+          今日尚未紀錄
+        </span>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3">
+        <div>
+          <label class="block text-xs font-bold text-gray-500 mb-1">室內溫度 (°C)</label>
+          <input type="number" step="0.1" id="envTemp" placeholder="例: 28.5" class="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm font-bold focus:outline-none focus:border-emerald-600">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-500 mb-1">室內濕度 (%)</label>
+          <input type="number" step="0.1" id="envHumidity" placeholder="例: 75" class="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm font-bold focus:outline-none focus:border-emerald-600">
+        </div>
+        <div class="col-span-2 sm:col-span-1">
+          <label class="block text-xs font-bold text-gray-500 mb-1">紀錄人員</label>
+          <input type="text" id="envRecorder" placeholder="輸入姓名" class="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm font-bold focus:outline-none focus:border-emerald-600">
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="block text-xs font-bold text-gray-500 mb-1.5">天氣狀況（可複選）</label>
+        <div id="weatherPills" class="flex flex-wrap gap-1.5">
+          <button type="button" data-val="小雨" class="weather-btn px-3 py-1.5 rounded-full border border-gray-300 text-xs font-bold text-gray-700 bg-gray-50 cursor-pointer">小雨</button>
+          <button type="button" data-val="大雨" class="weather-btn px-3 py-1.5 rounded-full border border-gray-300 text-xs font-bold text-gray-700 bg-gray-50 cursor-pointer">大雨</button>
+          <button type="button" data-val="雷陣雨" class="weather-btn px-3 py-1.5 rounded-full border border-gray-300 text-xs font-bold text-gray-700 bg-gray-50 cursor-pointer">雷陣雨</button>
+          <button type="button" data-val="雷雨" class="weather-btn px-3 py-1.5 rounded-full border border-gray-300 text-xs font-bold text-gray-700 bg-gray-50 cursor-pointer">雷雨</button>
+          <button type="button" data-val="下整天" class="weather-btn px-3 py-1.5 rounded-full border border-gray-300 text-xs font-bold text-gray-700 bg-gray-50 cursor-pointer">下整天</button>
+          <button type="button" data-val="上午" class="weather-btn px-3 py-1.5 rounded-full border border-gray-300 text-xs font-bold text-gray-700 bg-gray-50 cursor-pointer">上午</button>
+          <button type="button" data-val="下午" class="weather-btn px-3 py-1.5 rounded-full border border-gray-300 text-xs font-bold text-gray-700 bg-gray-50 cursor-pointer">下午</button>
+          <button type="button" data-val="晚上" class="weather-btn px-3 py-1.5 rounded-full border border-gray-300 text-xs font-bold text-gray-700 bg-gray-50 cursor-pointer">晚上</button>
+        </div>
+      </div>
+
+      <button onclick="saveDailyEnv()" id="saveEnvBtn" class="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 active:scale-[0.99] text-white font-bold text-sm rounded-xl shadow-sm transition cursor-pointer">
+        💾 儲存今日全室環境
+      </button>
+    </section>
+
+    <!-- 實驗批次列表標題與新增按鈕 -->
+    <div class="flex items-center justify-between pt-1">
+      <h2 class="font-black text-gray-800 text-lg">📋 實驗批次總覽</h2>
+      <div class="flex gap-2">
+        <button onclick="exportLocalExcel()" class="px-3 py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-bold text-xs rounded-xl shadow-xs cursor-pointer">
+          📥 匯出本機 Excel
+        </button>
+        <button onclick="openModal('newBatchModal')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm cursor-pointer">
+          ➕ 新增實驗批次
+        </button>
+      </div>
+    </div>
+
+    <!-- 批次大卡片容器（依手繪線框圖：左資訊、右上下兩按鈕） -->
+    <div id="batchList" class="space-y-4"></div>
+
+  </main>
+
+  <!-- 1. 新增實驗批次彈窗 -->
+  <div id="newBatchModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex justify-between items-center border-b pb-2.5">
+        <h3 class="font-black text-lg text-gray-800">➕ 建立新實驗批次</h3>
+        <button onclick="closeModal('newBatchModal')" class="text-gray-400 hover:text-gray-600 font-bold text-xl cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block font-bold text-gray-700 mb-1">批次名稱</label>
+          <input type="text" id="nbName" placeholder="例：第一批次：豆渣發酵配方實驗" class="w-full px-3 py-2 border border-gray-300 rounded-xl font-bold">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-gray-700 mb-1">採卵建檔日 (第0天)</label>
+            <input type="date" id="nbStartDate" class="w-full px-3 py-2 border border-gray-300 rounded-xl font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-gray-700 mb-1">預計卵期天數</label>
+            <input type="number" id="nbEggDays" value="3" min="1" max="7" class="w-full px-3 py-2 border border-gray-300 rounded-xl font-bold">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-gray-700 mb-1">預計化蛹天數 (6齡)</label>
+            <input type="number" id="nbPupaDays" value="30" class="w-full px-3 py-2 border border-gray-300 rounded-xl font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-gray-700 mb-1">預設每次投料量 (kg)</label>
+            <input type="number" step="0.1" id="nbDefaultFeed" value="2.0" class="w-full px-3 py-2 border border-gray-300 rounded-xl font-bold">
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-gray-700 mb-1">實驗組別名稱（用逗號分隔）</label>
+          <input type="text" id="nbGroups" value="對照組, 處理組A, 處理組B" class="w-full px-3 py-2 border border-gray-300 rounded-xl font-bold">
+          <p class="text-xs text-gray-400 mt-1">建立後，同批次內所有組別預設同步計算天數與齡期。</p>
+        </div>
+      </div>
+
+      <button onclick="createBatch()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl cursor-pointer">
+        確認建立批次
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. 現場餵食與測量紀錄彈窗 -->
+  <div id="recordModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-3 sm:p-4 z-50 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-4 sm:p-6 shadow-xl my-auto max-h-[92vh] overflow-y-auto space-y-4">
+      <div class="flex justify-between items-center border-b pb-3 sticky top-0 bg-white z-10">
+        <div>
+          <h3 id="recBatchTitle" class="font-black text-lg text-gray-800">批次紀錄</h3>
+          <p id="recBatchSub" class="text-xs font-bold text-emerald-700"></p>
+        </div>
+        <button onclick="closeModal('recordModal')" class="text-gray-400 hover:text-gray-600 font-bold text-xl cursor-pointer">✕</button>
+      </div>
+
+      <!-- 全批次同步投料區 -->
+      <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-black text-emerald-900 text-sm">🍽️ 投料紀錄（約 3~4 天投料一次）</span>
+          <span id="lastFeedHint" class="text-xs font-bold bg-white text-emerald-800 px-2.5 py-1 rounded-lg border border-emerald-200"></span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <label class="inline-flex items-center gap-1.5 text-xs font-bold text-gray-700 cursor-pointer">
+            <input type="checkbox" id="syncFeedToggle" checked onchange="toggleFeedMode()" class="w-4 h-4 accent-emerald-600">
+            全批次實驗組投料量相同（取消勾選可分組個別輸入）
+          </label>
+        </div>
+
+        <div id="unifiedFeedBox" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">本次單組投料量 (kg)（不投料請填 0）</label>
+            <input type="number" step="0.01" id="unifiedFeedInput" class="w-full px-3 py-2 bg-white border border-emerald-300 rounded-xl font-black text-base text-emerald-900">
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="setNoFeed()" class="flex-1 py-2 px-3 bg-white hover:bg-gray-100 border border-gray-300 text-gray-700 font-bold text-xs rounded-xl cursor-pointer">
+              今日不投料 (0 kg)
+            </button>
+            <button type="button" onclick="useLastFeed()" class="flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl cursor-pointer">
+              沿用上次量
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 各實驗組獨立欄位（基質溫度、平均蟲重計算、蟲長、異常、照片） -->
+      <div class="space-y-3">
+        <h4 class="font-black text-gray-700 text-sm">🧪 各實驗組現場數據（基質溫度與採樣測量）</h4>
+        <div id="groupFormsContainer" class="space-y-3"></div>
+      </div>
+
+      <div class="pt-2 sticky bottom-0 bg-white border-t flex gap-2">
+        <button onclick="closeModal('recordModal')" class="w-1/3 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-sm cursor-pointer">
+          取消
+        </button>
+        <button onclick="submitBatchRecord()" id="submitRecordBtn" class="w-2/3 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-black rounded-xl text-sm shadow-md cursor-pointer">
+          🚀 送出並同步至雲端試算表
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 詳細資訊與生物轉化率計算彈窗 -->
+  <div id="detailModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-xl my-auto max-h-[90vh] overflow-y-auto space-y-4">
+      <div class="flex justify-between items-center border-b pb-2.5">
+        <h3 id="detTitle" class="font-black text-lg text-gray-800">批次詳細資訊</h3>
+        <button onclick="closeModal('detailModal')" class="text-gray-400 hover:text-gray-600 font-bold text-xl cursor-pointer">✕</button>
+      </div>
+
+      <!-- 批次進度里程碑 -->
+      <div id="detOverview" class="bg-gray-50 rounded-xl p-3.5 text-sm space-y-2 border border-gray-200"></div>
+
+      <!-- 生物轉化率結算區塊（附角落 ? 說明按鈕） -->
+      <div class="relative bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
+        <button onclick="toggleBcrHelp()" title="什麼是生物轉化率？" class="absolute top-3.5 right-3.5 w-7 h-7 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-black text-sm flex items-center justify-center shadow-xs cursor-pointer">
+          ?
+        </button>
+
+        <h4 class="font-black text-amber-900 text-base">📊 生物轉化率 (BCR) 結算試算</h4>
+
+        <!-- ? 說明展開框 -->
+        <div id="bcrHelpBox" class="hidden bg-white border border-amber-300 rounded-xl p-3 text-xs text-gray-700 space-y-1.5 leading-relaxed">
+          <p class="font-black text-amber-800">💡 什麼是生物轉化率（Bioconversion Rate, BCR）？</p>
+          <p>生物轉化率用來評估黑水虻將農業廢棄物（飼料）轉化為自身蟲體生物量的效率。數值越高，代表這組餌料配方越營養、黑水虻吸收轉化得越好。</p>
+          <p class="font-bold bg-amber-50 p-2 rounded-lg text-amber-900">
+            計算公式：生物轉化率 (%) = (收成蟲體總增重 ÷ 累計總投料重) × 100%
+          </p>
+          <p class="text-gray-500">＊註：做學術報告或競賽時，建議將投料重與蟲重都換算成「乾重（Dry Matter）」計算會更精準；現場快速比較則可直接用濕重估算。</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div>
+            <label class="block font-bold text-gray-600 mb-1">選擇實驗組</label>
+            <select id="bcrGroupSelect" onchange="calcBcr()" class="w-full px-2.5 py-2 bg-white border border-amber-300 rounded-xl font-bold"></select>
+          </div>
+          <div>
+            <label class="block font-bold text-gray-600 mb-1">該組累計總投料 (kg)</label>
+            <input type="number" step="0.01" id="bcrTotalFeed" oninput="calcBcr()" class="w-full px-2.5 py-2 bg-white border border-amber-300 rounded-xl font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-gray-600 mb-1">收成蟲體總重 (kg)</label>
+            <input type="number" step="0.01" id="bcrHarvestWeight" oninput="calcBcr()" placeholder="輸入收成總重" class="w-full px-2.5 py-2 bg-white border border-amber-300 rounded-xl font-bold">
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl p-3 flex items-center justify-between border border-amber-200">
+          <span class="text-xs font-bold text-gray-600">估算生物轉化率 (BCR)：</span>
+          <span id="bcrResult" class="text-lg font-black text-emerald-700">-- %</span>
+        </div>
+      </div>
+
+      <!-- 近期紀錄歷史列表 -->
+      <div>
+        <h4 class="font-black text-gray-700 text-sm mb-2">🕒 本機近期紀錄明細</h4>
+        <div id="detHistoryList" class="space-y-2 max-h-48 overflow-y-auto text-xs"></div>
+      </div>
+
+      <div class="flex justify-between items-center pt-2 border-t">
+        <button onclick="deleteCurrentBatch()" class="px-3 py-1.5 text-red-600 hover:bg-red-50 rounded-lg text-xs font-bold cursor-pointer">
+          🗑️ 刪除此批次
+        </button>
+        <button onclick="closeModal('detailModal')" class="px-5 py-2 bg-gray-800 text-white rounded-xl text-xs font-bold cursor-pointer">
+          關閉
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Google 試算表雲端設定彈窗 -->
+  <div id="settingsModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex justify-between items-center border-b pb-2.5">
+        <h3 class="font-black text-lg text-gray-800">⚙️ 連接 Google 試算表</h3>
+        <button onclick="closeModal('settingsModal')" class="text-gray-400 hover:text-gray-600 font-bold text-xl cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-2 text-xs text-gray-600">
+        <p>請貼上你部署完成的 <b>Google Apps Script 網頁應用程式網址</b>（結尾為 <code>/exec</code>）：</p>
+        <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs font-mono">
+        <p class="text-gray-400">設定完成後，所有組員只要在各自手機貼上同一串網址（或直接把網址寫死在 HTML 程式碼裡），就能即時同步批次進度、儲存紀錄與上傳照片。</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="saveGasUrl()" class="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-black rounded-xl text-sm cursor-pointer">
+          儲存並測試連線
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 若想讓組員打開網頁免貼網址，可直接把你的 Apps Script 網址貼在下方引號內：
+    const DEFAULT_GAS_URL = "";
+
+    let state = {
+      gasUrl: localStorage.getItem('bsf_gas_url') || DEFAULT_GAS_URL,
+      dailyEnv: JSON.parse(localStorage.getItem('bsf_daily_env') || 'null'),
+      batches: JSON.parse(localStorage.getItem('bsf_batches') || '[]'),
+      localRecords: JSON.parse(localStorage.getItem('bsf_local_records') || '[]')
+    };
+
+    let activeBatchId = null;
+
+    // 1. 即時時鐘（12小時制）
+    function updateClock() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      let hours = now.getHours();
+      const ampm = hours >= 12 ? '下午' : '上午';
+      hours = hours % 12;
+      hours = hours ? hours : 12;
+      const mins = String(now.getMinutes()).padStart(2, '0');
+      const secs = String(now.getSeconds()).padStart(2, '0');
+      document.getElementById('liveClock').textContent = `${y}/${m}/${d} ${ampm} ${String(hours).padStart(2, '0')}:${mins}:${secs}`;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    function getTodayStr() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function getTime12Str() {
+      const now = new Date();
+      let h = now.getHours();
+      const ap = h >= 12 ? '下午' : '上午';
+      h = h % 12 || 12;
+      return `${ap} ${String(h).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    }
+
+    // 2. 初始化畫面與天氣膠囊按鈕
+    document.querySelectorAll('.weather-btn').forEach(btn => {
+      btn.addEventListener('click', () => btn.classList.toggle('pill-active'));
+    });
+
+    function initApp() {
+      document.getElementById('nbStartDate').value = getTodayStr();
+      document.getElementById('gasUrlInput').value = state.gasUrl;
+
+      if (!state.gasUrl) {
+        document.getElementById('setupBanner').classList.remove('hidden');
+      } else {
+        document.getElementById('setupBanner').classList.add('hidden');
+      }
+
+      renderEnvSection();
+      renderBatches();
+
+      if (state.gasUrl) {
+        syncFromCloud(true);
+      }
+    }
+
+    function renderEnvSection() {
+      const today = getTodayStr();
+      const badge = document.getElementById('envStatusBadge');
+      if (state.dailyEnv && state.dailyEnv.date === today) {
+        badge.textContent = `今日已紀錄 (${state.dailyEnv.time})`;
+        badge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800";
+        document.getElementById('envTemp').value = state.dailyEnv.temp || '';
+        document.getElementById('envHumidity').value = state.dailyEnv.humidity || '';
+        document.getElementById('envRecorder').value = state.dailyEnv.recorder || '';
+        document.querySelectorAll('.weather-btn').forEach(btn => {
+          if ((state.dailyEnv.weather || []).includes(btn.dataset.val)) {
+            btn.classList.add('pill-active');
+          } else {
+            btn.classList.remove('pill-active');
+          }
+        });
+      } else {
+        badge.textContent = "今日尚未紀錄";
+        badge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800";
+      }
+    }
+
+    // 3. 儲存今日全室環境
+    async function saveDailyEnv() {
+      const temp = document.getElementById('envTemp').value;
+      const humidity = document.getElementById('envHumidity').value;
+      const recorder = document.getElementById('envRecorder').value.trim();
+      const weather = Array.from(document.querySelectorAll('.weather-btn.pill-active')).map(b => b.dataset.val);
+
+      if (!temp && !humidity && weather.length === 0) {
+        alert('請至少輸入室內溫度、濕度或選擇天氣狀況！');
+        return;
+      }
+
+      const envData = {
+        date: getTodayStr(),
+        time: getTime12Str(),
+        temp,
+        humidity,
+        weather,
+        recorder
+      };
+
+      state.dailyEnv = envData;
+      localStorage.setItem('bsf_daily_env', JSON.stringify(envData));
+      renderEnvSection();
+
+      const btn = document.getElementById('saveEnvBtn');
+      if (state.gasUrl) {
+        btn.textContent = '⏳ 正在同步至雲端...';
+        btn.disabled = true;
+        try {
+          await fetch(state.gasUrl, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'save_state', key: 'daily_env', value: envData })
+          });
+          alert('✅ 今日全室環境已儲存並同步至 Google 試算表！');
+        } catch (e) {
+          alert('⚠️ 本機已儲存，但雲端同步失敗，請檢查網路或網址設定。');
+        } finally {
+          btn.textContent = '💾 儲存今日全室環境';
+          btn.disabled = false;
+        }
+      } else {
+        alert('✅ 今日全室環境已儲存於本機！');
+      }
+    }
+
+    // 4. 齡期與化蛹/破蛹天數推算邏輯
+    function calculateStageInfo(batch) {
+      const start = new Date(batch.startDate + 'T00:00:00');
+      const now = new Date(getTodayStr() + 'T00:00:00');
+      const diffDays = Math.max(0, Math.floor((now - start) / (1000 * 60 * 60 * 24)));
+
+      const eggDays = Number(batch.eggDays) || 3;
+      const pupaDays = Number(batch.pupaDays) || 30;
+      const emergeDays = pupaDays + 7;
+
+      let stageLabel = '';
+      let reminders = [];
+
+      if (diffDays <= eggDays) {
+        stageLabel = `🥚 卵期 (預計第 ${eggDays + 1} 天孵化)`;
+      } else if (diffDays < pupaDays) {
+        const larvalSpan = pupaDays - eggDays;
+        const daysInLarva = diffDays - eggDays;
+        const instar = Math.min(6, Math.max(1, Math.ceil((daysInLarva / larvalSpan) * 6)));
+        stageLabel = `🐛 約 ${instar} 齡幼蟲`;
+      } else if (diffDays < emergeDays) {
+        stageLabel = `🤎 6齡預蛹 / 化蛹期`;
+      } else {
+        stageLabel = `🪰 成蟲羽化期`;
+      }
+
+      // 化蛹與破蛹提醒
+      const daysToPupa = pupaDays - diffDays;
+      const daysToEmerge = emergeDays - diffDays;
+
+      if (daysToPupa > 0 && daysToPupa <= 3) {
+        reminders.push(`🔔 距離預計化蛹剩 ${daysToPupa} 天`);
+      } else if (daysToPupa === 0) {
+        reminders.push(`🚨 今日預計進入化蛹期 (第${pupaDays}天)`);
+      }
+
+      if (daysToEmerge > 0 && daysToEmerge <= 3) {
+        reminders.push(`🔔 距離預計破蛹羽化剩 ${daysToEmerge} 天`);
+      } else if (daysToEmerge === 0) {
+        reminders.push(`🚨 今日預計破蛹羽化 (第${emergeDays}天)`);
+      }
+
+      // 投料間隔提醒（預設超過3天提醒）
+      let daysSinceFeed = null;
+      if (batch.lastFeedDate) {
+        const lastF = new Date(batch.lastFeedDate + 'T00:00:00');
+        daysSinceFeed = Math.floor((now - lastF) / (1000 * 60 * 60 * 24));
+        if (daysSinceFeed >= 3) {
+          reminders.push(`🍽️ 距上次投料已過 ${daysSinceFeed} 天，請確認料量`);
+        }
+      }
+
+      return { diffDays, stageLabel, reminders, pupaDays, emergeDays, daysSinceFeed };
+    }
+
+    // 5. 渲染首頁批次大卡片（完全對應手繪線框圖）
+    function renderBatches() {
+      const container = document.getElementById('batchList');
+      if (state.batches.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border-2 border-dashed border-gray-300 p-8 text-center text-gray-500">
+            <p class="font-bold text-base mb-1">目前還沒有建立任何實驗批次</p>
+            <p class="text-xs">點擊右上角「➕ 新增實驗批次」即可開始記錄</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = state.batches.map(batch => {
+        const info = calculateStageInfo(batch);
+        // 計算全批次或代表組累計餵食量
+        const sampleGroup = batch.groups[0];
+        const cumFeed = batch.groupFeeds ? (batch.groupFeeds[sampleGroup] || 0) : 0;
+
+        const reminderHtml = info.reminders.length > 0
+          ? info.reminders.map(r => `<span class="inline-block bg-amber-100 text-amber-900 text-xs font-bold px-2 py-0.5 rounded-md mr-1 mt-1">${r}</span>`).join('')
+          : `<span class="inline-block text-xs text-gray-400 mt-1">目前發育進度正常</span>`;
+
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border-2 border-gray-800 overflow-hidden flex items-stretch">
+            <!-- 左半部：批次資訊（天數、齡期、累計餵食、提醒） -->
+            <div class="w-2/3 p-4 flex flex-col justify-between border-r-2 border-gray-800">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="font-black text-base sm:text-lg text-gray-900">${batch.name}</h3>
+                </div>
+                <p class="text-xs text-gray-500 font-bold mt-0.5">
+                  組別：${batch.groups.join('、')}
+                </p>
+              </div>
+
+              <div class="my-2.5 space-y-1 text-xs sm:text-sm font-bold text-gray-700">
+                <div class="flex flex-wrap gap-x-4 gap-y-1">
+                  <span>📅 採卵起算：<strong class="text-emerald-700">第 ${info.diffDays} 天</strong></span>
+                  <span>🐛 推算階段：<strong class="text-emerald-700">${info.stageLabel}</strong></span>
+                </div>
+                <div>
+                  <span>🌾 單組累計餵食：<strong class="text-gray-900">${cumFeed.toFixed(2)} kg</strong></span>
+                  <span class="text-xs text-gray-400 ml-1">(上次投料: ${batch.lastFeedAmount ?? batch.defaultFeed} kg)</span>
+                </div>
+              </div>
+
+              <div>${reminderHtml}</div>
+            </div>
+
+            <!-- 右半部：上下兩顆大按鈕（紀錄 / 詳細資訊） -->
+            <div class="w-1/3 flex flex-col">
+              <button onclick="openRecordModal('${batch.id}')" class="flex-1 bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 text-emerald-900 font-black text-base sm:text-lg border-b-2 border-gray-800 flex items-center justify-center transition cursor-pointer">
+                紀錄
+              </button>
+              <button onclick="openDetailModal('${batch.id}')" class="flex-1 bg-gray-50 hover:bg-gray-100 active:bg-gray-200 text-gray-800 font-black text-sm sm:text-base flex items-center justify-center transition cursor-pointer">
+                詳細資訊
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 6. 建立新批次
+    async function createBatch() {
+      const name = document.getElementById('nbName').value.trim();
+      const startDate = document.getElementById('nbStartDate').value;
+      const eggDays = Number(document.getElementById('nbEggDays').value) || 3;
+      const pupaDays = Number(document.getElementById('nbPupaDays').value) || 30;
+      const defaultFeed = parseFloat(document.getElementById('nbDefaultFeed').value) || 0;
+      const groupsRaw = document.getElementById('nbGroups').value;
+      const groups = groupsRaw.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+
+      if (!name || !startDate || groups.length === 0) {
+        alert('請填寫批次名稱、採卵日期與至少一個實驗組別！');
+        return;
+      }
+
+      const groupFeeds = {};
+      groups.forEach(g => groupFeeds[g] = 0);
+
+      const newBatch = {
+        id: 'batch_' + Date.now(),
+        name,
+        startDate,
+        eggDays,
+        pupaDays,
+        defaultFeed,
+        lastFeedAmount: defaultFeed,
+        lastFeedDate: startDate,
+        groups,
+        groupFeeds
+      };
+
+      state.batches.push(newBatch);
+      localStorage.setItem('bsf_batches', JSON.stringify(state.batches));
+      renderBatches();
+      closeModal('newBatchModal');
+
+      if (state.gasUrl) {
+        fetch(state.gasUrl, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'save_state', key: 'batches', value: state.batches })
+        }).catch(() => {});
+      }
+    }
+
+    // 7. 開啟「紀錄」彈窗
+    function openRecordModal(batchId) {
+      activeBatchId = batchId;
+      const batch = state.batches.find(b => b.id === batchId);
+      if (!batch) return;
+
+      const info = calculateStageInfo(batch);
+      document.getElementById('recBatchTitle').textContent = batch.name;
+      document.getElementById('recBatchSub').textContent = `採卵第 ${info.diffDays} 天 ｜ ${info.stageLabel}`;
+
+      const lastAmt = batch.lastFeedAmount ?? batch.defaultFeed;
+      const daysText = info.daysSinceFeed !== null ? `距上次投料已過 ${info.daysSinceFeed} 天` : '尚未有投料紀錄';
+      document.getElementById('lastFeedHint').textContent = `${daysText}（上次 ${lastAmt} kg）`;
+      document.getElementById('unifiedFeedInput').value = lastAmt;
+      document.getElementById('syncFeedToggle').checked = true;
+
+      const container = document.getElementById('groupFormsContainer');
+      container.innerHTML = batch.groups.map((gName, idx) => `
+        <div class="border border-gray-200 rounded-2xl p-3.5 bg-gray-50/70 space-y-2.5 group-card" data-group="${gName}">
+          <div class="flex items-center justify-between">
+            <span class="font-black text-gray-800 text-sm bg-white px-2.5 py-1 rounded-lg border border-gray-200">🧪 ${gName}</span>
+            <span class="text-xs text-gray-400 font-bold">累計餵食：${(batch.groupFeeds[gName] || 0).toFixed(2)} kg</span>
+          </div>
+
+          <!-- 個別餵食量（僅在取消全批次同步時顯示） -->
+          <div class="indiv-feed-box hidden">
+            <label class="block text-xs font-bold text-emerald-800 mb-1">此組今日投料量 (kg)</label>
+            <input type="number" step="0.01" value="${lastAmt}" class="indiv-feed-input w-full px-3 py-1.5 bg-white border border-emerald-300 rounded-xl text-sm font-bold">
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div>
+              <label class="block font-bold text-gray-600 mb-1">基質溫度 (°C)</label>
+              <input type="number" step="0.1" placeholder="例: 32.5" class="sub-temp-input w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded-xl font-bold">
+            </div>
+            <div>
+              <label class="block font-bold text-gray-600 mb-1">測量隻數</label>
+              <input type="number" placeholder="例: 30" oninput="calcAvgWeight(this)" class="sample-cnt-input w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded-xl font-bold">
+            </div>
+            <div>
+              <label class="block font-bold text-gray-600 mb-1">總重量 (g)</label>
+              <input type="number" step="0.01" placeholder="例: 30" oninput="calcAvgWeight(this)" class="total-wt-input w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded-xl font-bold">
+            </div>
+            <div>
+              <label class="block font-bold text-gray-600 mb-1">平均單隻重 (g)</label>
+              <input type="text" readonly placeholder="自動計算" class="avg-wt-output w-full px-2.5 py-1.5 bg-emerald-50 border border-emerald-200 rounded-xl font-black text-emerald-800">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="block font-bold text-gray-600 mb-1">平均蟲長 (cm)（選填）</label>
+              <input type="number" step="0.01" placeholder="例: 1.8" class="avg-len-input w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded-xl font-bold">
+            </div>
+            <div>
+              <label class="block font-bold text-gray-600 mb-1">現場拍照上傳（自動存雲端硬碟）</label>
+              <input type="file" accept="image/*" capture="environment" onchange="handlePhotoSelect(this)" class="photo-input w-full text-xs text-gray-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-100 file:text-emerald-800 cursor-pointer">
+              <span class="photo-status text-[11px] text-emerald-600 font-bold hidden">✅ 照片已壓縮準備上傳</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">異常狀態快速勾選</label>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="this.classList.toggle('anomaly-active')" data-val="發現蟎蟲" class="anom-btn px-2.5 py-1 rounded-lg border border-gray-300 bg-white text-xs font-bold text-gray-600 cursor-pointer">🕷️ 發現蟎蟲</button>
+              <button type="button" onclick="this.classList.toggle('anomaly-active')" data-val="料體過濕" class="anom-btn px-2.5 py-1 rounded-lg border border-gray-300 bg-white text-xs font-bold text-gray-600 cursor-pointer">💧 料體過濕</button>
+              <button type="button" onclick="this.classList.toggle('anomaly-active')" data-val="幼蟲爬箱" class="anom-btn px-2.5 py-1 rounded-lg border border-gray-300 bg-white text-xs font-bold text-gray-600 cursor-pointer">🏃 幼蟲爬箱</button>
+              <button type="button" onclick="this.classList.toggle('anomaly-active')" data-val="異味發臭" class="anom-btn px-2.5 py-1 rounded-lg border border-gray-300 bg-white text-xs font-bold text-gray-600 cursor-pointer">🤢 異味發臭</button>
+            </div>
+          </div>
+
+          <div>
+            <input type="text" placeholder="文字備註（例如：表面噴水、翻料、觀察紀錄...）" class="note-input w-full px-3 py-1.5 bg-white border border-gray-300 rounded-xl text-xs">
+          </div>
+        </div>
+      `).join('');
+
+      openModal('recordModal');
+    }
+
+    function toggleFeedMode() {
+      const isUnified = document.getElementById('syncFeedToggle').checked;
+      document.getElementById('unifiedFeedBox').classList.toggle('hidden', !isUnified);
+      document.querySelectorAll('.indiv-feed-box').forEach(el => el.classList.toggle('hidden', isUnified));
+    }
+
+    function setNoFeed() {
+      document.getElementById('unifiedFeedInput').value = 0;
+    }
+
+    function useLastFeed() {
+      const batch = state.batches.find(b => b.id === activeBatchId);
+      if (batch) {
+        document.getElementById('unifiedFeedInput').value = batch.lastFeedAmount ?? batch.defaultFeed;
+      }
+    }
+
+    // 自動換算平均單隻蟲重
+    function calcAvgWeight(el) {
+      const card = el.closest('.group-card');
+      const cnt = parseFloat(card.querySelector('.sample-cnt-input').value);
+      const wt = parseFloat(card.querySelector('.total-wt-input').value);
+      const out = card.querySelector('.avg-wt-output');
+      if (cnt > 0 && wt >= 0) {
+        out.value = (wt / cnt).toFixed(3);
+      } else {
+        out.value = '';
+      }
+    }
+
+    // 瀏覽器端自動壓縮照片（避免養殖室網路慢傳失敗）
+    function handlePhotoSelect(input) {
+      const file = input.files[0];
+      const statusEl = input.parentElement.querySelector('.photo-status');
+      if (!file) {
+        input.dataset.base64 = '';
+        statusEl.classList.add('hidden');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const MAX_W = 1024;
+          let w = img.width;
+          let h = img.height;
+          if (w > MAX_W) {
+            h = Math.round((h * MAX_W) / w);
+            w = MAX_W;
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          input.dataset.base64 = canvas.toDataURL('image/jpeg', 0.75);
+          statusEl.classList.remove('hidden');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // 8. 送出紀錄並同步至 Google 試算表
+    async function submitBatchRecord() {
+      const batch = state.batches.find(b => b.id === activeBatchId);
+      if (!batch) return;
+
+      const info = calculateStageInfo(batch);
+      const isUnified = document.getElementById('syncFeedToggle').checked;
+      const unifiedFeedVal = parseFloat(document.getElementById('unifiedFeedInput').value) || 0;
+      const today = getTodayStr();
+      const timeStr = getTime12Str();
+
+      const records = [];
+      let anyFed = false;
+      let latestFeedAmt = batch.lastFeedAmount;
+
+      document.querySelectorAll('.group-card').forEach(card => {
+        const groupName = card.dataset.group;
+        const feedAmt = isUnified
+          ? unifiedFeedVal
+          : (parseFloat(card.querySelector('.indiv-feed-input').value) || 0);
+
+        if (feedAmt > 0) {
+          anyFed = true;
+          latestFeedAmt = feedAmt;
+        }
+
+        batch.groupFeeds[groupName] = (batch.groupFeeds[groupName] || 0) + feedAmt;
+
+        const anomalies = Array.from(card.querySelectorAll('.anom-btn.anomaly-active')).map(b => b.dataset.val);
+        const photoInput = card.querySelector('.photo-input');
+
+        records.push({
+          groupName,
+          feedAmount: feedAmt,
+          cumulativeFeed: Number(batch.groupFeeds[groupName].toFixed(3)),
+          substrateTemp: card.querySelector('.sub-temp-input').value || '',
+          sampleCount: card.querySelector('.sample-cnt-input').value || '',
+          totalWeight: card.querySelector('.total-wt-input').value || '',
+          avgWeight: card.querySelector('.avg-wt-output').value || '',
+          avgLength: card.querySelector('.avg-len-input').value || '',
+          anomalies,
+          note: card.querySelector('.note-input').value.trim(),
+          photoBase64: photoInput.dataset.base64 || ''
+        });
+      });
+
+      if (anyFed) {
+        batch.lastFeedAmount = latestFeedAmt;
+        batch.lastFeedDate = today;
+      }
+
+      // 儲存本機備份明細（不含巨大圖片字串以免爆容量）
+      const lightRecords = records.map(r => ({
+        ...r,
+        batchId: batch.id,
+        batchName: batch.name,
+        date: today,
+        time: timeStr,
+        daysElapsed: info.diffDays,
+        instarLabel: info.stageLabel,
+        hasPhoto: !!r.photoBase64,
+        photoBase64: undefined
+      }));
+      state.localRecords.unshift(...lightRecords);
+      localStorage.setItem('bsf_local_records', JSON.stringify(state.localRecords.slice(0, 300)));
+      localStorage.setItem('bsf_batches', JSON.stringify(state.batches));
+
+      const btn = document.getElementById('submitRecordBtn');
+      if (state.gasUrl) {
+        btn.textContent = '⏳ 正在寫入試算表與上傳照片...';
+        btn.disabled = true;
+        try {
+          const envToday = (state.dailyEnv && state.dailyEnv.date === today) ? state.dailyEnv : {};
+          const res = await fetch(state.gasUrl, {
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'add_record',
+              batchName: batch.name,
+              date: today,
+              time: timeStr,
+              daysElapsed: info.diffDays,
+              instarLabel: info.stageLabel,
+              env: envToday,
+              records,
+              updatedBatches: state.batches
+            })
+          });
+          const data = await res.json();
+          if (data.status === 'ok') {
+            alert('✅ 紀錄已成功寫入 Google 試算表（照片已存至雲端硬碟）！');
+          } else {
+            alert('⚠️ 試算表回傳異常：' + data.message);
+          }
+        } catch (err) {
+          alert('⚠️ 本機已儲存，但雲端傳送失敗，請確認網路連線。');
+        } finally {
+          btn.textContent = '🚀 送出並同步至雲端試算表';
+          btn.disabled = false;
+        }
+      } else {
+        alert('✅ 紀錄已儲存於本機！（設定 Google 試算表網址後可自動同步雲端與照片）');
+      }
+
+      renderBatches();
+      closeModal('recordModal');
+    }
+
+    // 9. 詳細資訊與生物轉化率 (BCR) 計算
+    function openDetailModal(batchId) {
+      activeBatchId = batchId;
+      const batch = state.batches.find(b => b.id === batchId);
+      if (!batch) return;
+
+      const info = calculateStageInfo(batch);
+      document.getElementById('detTitle').textContent = batch.name;
+      document.getElementById('detOverview').innerHTML = `
+        <div class="grid grid-cols-2 gap-2 font-bold text-gray-700">
+          <div>📅 採卵建檔日：${batch.startDate}</div>
+          <div>⏱️ 目前累計：第 ${info.diffDays} 天 (${info.stageLabel})</div>
+          <div>🤎 預計化蛹日：第 ${info.pupaDays} 天</div>
+          <div>🪰 預計破蛹日：第 ${info.emergeDays} 天</div>
+        </div>
+      `;
+
+      // 初始化 BCR 選單
+      const sel = document.getElementById('bcrGroupSelect');
+      sel.innerHTML = batch.groups.map(g => `<option value="${g}">${g}</option>`).join('');
+      updateBcrFeedFromGroup();
+
+      // 渲染本機近期紀錄
+      const hist = state.localRecords.filter(r => r.batchId === batch.id);
+      const histEl = document.getElementById('detHistoryList');
+      if (hist.length === 0) {
+        histEl.innerHTML = '<p class="text-gray-400">尚無紀錄明細</p>';
+      } else {
+        histEl.innerHTML = hist.map(h => `
+          <div class="p-2.5 bg-gray-50 rounded-xl border border-gray-200 flex justify-between items-start gap-2">
+            <div>
+              <span class="font-black text-gray-800">${h.date} ${h.time}</span>
+              <span class="ml-1.5 px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded font-bold">${h.groupName}</span>
+              <p class="text-gray-600 mt-1">
+                投料: <b>${h.feedAmount}kg</b> ｜ 基質溫: <b>${h.substrateTemp || '-'}°C</b> ｜ 單隻重: <b>${h.avgWeight || '-'}g</b>
+                ${h.hasPhoto ? ' ｜ 📷 已附照片' : ''}
+              </p>
+              ${h.anomalies && h.anomalies.length ? `<p class="text-red-600 font-bold mt-0.5">異常：${h.anomalies.join('、')}</p>` : ''}
+              ${h.note ? `<p class="text-gray-500 mt-0.5">備註：${h.note}</p>` : ''}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      openModal('detailModal');
+    }
+
+    document.getElementById('bcrGroupSelect').addEventListener('change', updateBcrFeedFromGroup);
+
+    function updateBcrFeedFromGroup() {
+      const batch = state.batches.find(b => b.id === activeBatchId);
+      const g = document.getElementById('bcrGroupSelect').value;
+      if (batch && g) {
+        document.getElementById('bcrTotalFeed').value = (batch.groupFeeds[g] || 0).toFixed(2);
+        calcBcr();
+      }
+    }
+
+    function calcBcr() {
+      const feed = parseFloat(document.getElementById('bcrTotalFeed').value);
+      const harvest = parseFloat(document.getElementById('bcrHarvestWeight').value);
+      const out = document.getElementById('bcrResult');
+      if (feed > 0 && harvest >= 0) {
+        out.textContent = ((harvest / feed) * 100).toFixed(2) + ' %';
+      } else {
+        out.textContent = '-- %';
+      }
+    }
+
+    function toggleBcrHelp() {
+      document.getElementById('bcrHelpBox').classList.toggle('hidden');
+    }
+
+    async function deleteCurrentBatch() {
+      if (!confirm('確定要刪除這個實驗批次嗎？（已寫入 Google 試算表的歷史資料不會被刪除）')) return;
+      state.batches = state.batches.filter(b => b.id !== activeBatchId);
+      localStorage.setItem('bsf_batches', JSON.stringify(state.batches));
+      renderBatches();
+      closeModal('detailModal');
+
+      if (state.gasUrl) {
+        fetch(state.gasUrl, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'save_state', key: 'batches', value: state.batches })
+        }).catch(() => {});
+      }
+    }
+
+    // 10. 雲端同步與本機多工作表 Excel 匯出
+    async function saveGasUrl() {
+      const url = document.getElementById('gasUrlInput').value.trim();
+      state.gasUrl = url;
+      localStorage.setItem('bsf_gas_url', url);
+      closeModal('settingsModal');
+      initApp();
+    }
+
+    async function syncFromCloud(silent = false) {
+      if (!state.gasUrl) {
+        if (!silent) alert('請先在「雲端設定」貼上 Google Apps Script 網址！');
+        return;
+      }
+      const btn = document.getElementById('syncBtn');
+      btn.textContent = '⏳ 同步中';
+      try {
+        const res = await fetch(state.gasUrl);
+        const json = await res.json();
+        if (json.status === 'ok' && json.data) {
+          if (json.data.batches) {
+            state.batches = JSON.parse(json.data.batches);
+            localStorage.setItem('bsf_batches', JSON.stringify(state.batches));
+          }
+          if (json.data.daily_env) {
+            state.dailyEnv = JSON.parse(json.data.daily_env);
+            localStorage.setItem('bsf_daily_env', JSON.stringify(state.dailyEnv));
+          }
+          renderEnvSection();
+          renderBatches();
+          if (!silent) alert('✅ 已從 Google 試算表同步最新批次與今日環境！');
+        }
+      } catch (e) {
+        if (!silent) alert('⚠️ 雲端同步失敗，請確認 Apps Script 網址與權限設定。');
+      } finally {
+        btn.textContent = '🔄 同步';
+      }
+    }
+
+    function exportLocalExcel() {
+      if (state.localRecords.length === 0) {
+        alert('目前本機尚無紀錄可匯出！若已連接 Google 試算表，可直接從 Google 試算表下載完整報表。');
+        return;
+      }
+      const wb = XLSX.utils.book_new();
+      const grouped = {};
+      state.localRecords.forEach(r => {
+        if (!grouped[r.batchName]) grouped[r.batchName] = [];
+        grouped[r.batchName].push({
+          '紀錄日期': r.date,
+          '紀錄時間': r.time,
+          '累計天數': r.daysElapsed,
+          '推算齡期': r.instarLabel,
+          '實驗組別': r.groupName,
+          '今日餵食量(kg)': r.feedAmount,
+          '累計餵食量(kg)': r.cumulativeFeed,
+          '基質溫度(°C)': r.substrateTemp,
+          '測量隻數': r.sampleCount,
+          '總重量(g)': r.totalWeight,
+          '平均單隻重(g)': r.avgWeight,
+          '平均蟲長(cm)': r.avgLength,
+          '異常狀態': (r.anomalies || []).join('、'),
+          '備註': r.note
+        });
+      });
+
+      Object.keys(grouped).forEach(bName => {
+        const ws = XLSX.utils.json_to_sheet(grouped[bName]);
+        XLSX.utils.book_append_sheet(wb, ws, bName.slice(0, 30));
+      });
+
+      XLSX.writeFile(wb, `黑水虻飼養紀錄_${getTodayStr()}.xlsx`);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
